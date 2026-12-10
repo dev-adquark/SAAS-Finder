@@ -1,3 +1,4 @@
+import { reportingCron } from "@/lib/universal-control/client";
 import { NextResponse } from "next/server";
 import { requireCronSecret } from "@/lib/cron-auth";
 import { boundedInt } from "@/lib/validation";
@@ -13,7 +14,7 @@ export const dynamic = "force-dynamic";
 // — it waits for the next cycle. Also advances any run already in progress. mode=advance only
 // continues processing. Idempotent: the cycle key and the run lock prevent duplicate syncs, including
 // across deployments.
-export async function GET(req: Request) {
+async function runGET(req: Request) {
   if (!requireCronSecret(req)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   if (!process.env.DATABASE_URL) return NextResponse.json({ error: "Database is not configured" }, { status: 503 });
   if (!syncConfigured()) return NextResponse.json({ ok: false, configured: false, note: "No sync source is configured (APIFY_API_TOKEN / LOGO_DEV_PUBLISHABLE_KEY); the automatic sync is disabled." }, { status: 200 });
@@ -37,3 +38,5 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   return GET(req);
 }
+
+export const GET = reportingCron("apify-sync", runGET);

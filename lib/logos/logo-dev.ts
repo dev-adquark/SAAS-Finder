@@ -45,14 +45,24 @@ export function logoDevBase(domain: string, token: string): string {
 /** Sized source for a base URL (CSS pixels; Logo.dev serves 2x with retina=true). */
 export const logoSrc = (base: string, px: number) => `${base}&size=${Math.min(800, Math.max(16, Math.round(px)))}`;
 
-/** Whether Logo.dev has a logo for this domain. null = could not tell (network/timeout). */
+// Process-level cache: keyed by domain (token is constant per process). Prevents repeat Logo.dev
+// hits across catalog loads within the same serverless instance. Only definitive results (true/false)
+// are stored — null (rate-limited/timeout) is not cached so a later request can retry.
+const _logoCache = new Map<string, boolean>();
+
+/** Whether Logo.dev has a logo for this domain. null = could not tell (network/timeout/rate-limit). */
 async function hasLogo(domain: string, token: string): Promise<boolean | null> {
+  if (_logoCache.has(domain)) return _logoCache.get(domain)!;
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), CHECK_TIMEOUT_MS);
   try {
     const res = await fetch(logoSrc(logoDevBase(domain, token), 16), { signal: ctrl.signal, next: { revalidate: 7 * 86_400 } } as RequestInit);
-    if (res.status === 404) return false;
-    return res.ok && (res.headers.get("content-type") ?? "").startsWith("image/") ? true : null;
+    if (res.status === 404) { _logoCache.set(domain, false); return false; }
+    // 429 = rate-limited: return null (don't cache) so the next request will retry
+    if (res.status === 429) return null;
+    const found = res.ok && (res.headers.get("content-type") ?? "").startsWith("image/");
+    if (found) _logoCache.set(domain, true);
+    return found ? true : null;
   } catch {
     return null;
   } finally {

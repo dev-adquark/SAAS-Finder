@@ -1,3 +1,4 @@
+import { reportApifyRun } from "../universal-control/client";
 // Minimal Apify REST client (server-side only). The token is read from APIFY_API_TOKEN, sent only in
 // the Authorization header, and never logged, returned or embedded in URLs.
 
@@ -101,7 +102,9 @@ export async function startActorRun(input: unknown, opts: { timeoutSecs: number;
 }
 
 export async function getRun(runId: string): Promise<ApifyRun> {
-  return (await call<{ data: ApifyRun }>(`/actor-runs/${encodeURIComponent(runId)}`)).data;
+  const run = (await call<{ data: ApifyRun }>(`/actor-runs/${encodeURIComponent(runId)}`)).data;
+  await reportApifyRun(run); // Universal Control: the charge Apify reports for a finished run
+  return run;
 }
 
 export async function abortRun(runId: string): Promise<void> {

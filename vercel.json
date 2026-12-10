@@ -1,6 +1,7 @@
 {
   "regions": ["hnd1"],
   "crons": [
+    { "path": "/api/cron/universal-control", "schedule": "* * * * *" },
     {
       "path": "/api/cron/content-refresh",
       "schedule": "0 3 * * *"

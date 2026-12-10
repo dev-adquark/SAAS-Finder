@@ -1,9 +1,10 @@
+import { reportingCron } from "@/lib/universal-control/client";
 import { NextResponse } from "next/server";
 import { ensureRefreshTasks, getDueRefreshes } from "@/lib/freshness";
 import { requireCronSecret } from "@/lib/cron-auth";
 import { boundedInt } from "@/lib/validation";
 
-export async function GET(req: Request) {
+async function runGET(req: Request) {
   if (!requireCronSecret(req)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   if (!process.env.DATABASE_URL) return NextResponse.json({ error: "Database is not configured" }, { status: 503 });
   try {
@@ -29,3 +30,5 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   return GET(req);
 }
+
+export const GET = reportingCron("content-refresh", runGET);
