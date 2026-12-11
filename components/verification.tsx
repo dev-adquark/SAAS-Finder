@@ -124,29 +124,26 @@ export function ResourceCenter({ product }: { product: Product }) {
   );
 }
 
-/** Product facts table. Unsourced fields say "Not verified" instead of being guessed or hidden. */
+/** Product facts table. Rows without a sourced value are omitted; no facts means no table. */
 export function FactsTable({ product, keys, title }: { product: Product; keys: string[]; title: string }) {
+  const rows = keys.map((k) => ({ k, f: fact(product, k) })).filter((r) => r.f);
+  if (!rows.length) return null;
   return (
     <div className="table-wrap">
       <table className="compare slim facts">
         <caption className="sr-only">{title}</caption>
         <tbody>
-          {keys.map((k) => {
-            const f = fact(product, k);
-            return (
-              <tr key={k}>
-                <th scope="row">{FACT_LABELS[k] ?? k}</th>
-                <td>
-                  {f ? (
-                    <span className="cell">
-                      <span>{f.value}</span>
-                      {f.sourceUrl && <ExtLink href={f.sourceUrl} className="tiny text-link">Source · checked {formatDate(f.checkedAt)}</ExtLink>}
-                    </span>
-                  ) : null}
-                </td>
-              </tr>
-            );
-          })}
+          {rows.map(({ k, f }) => (
+            <tr key={k}>
+              <th scope="row">{FACT_LABELS[k] ?? k}</th>
+              <td>
+                <span className="cell">
+                  <span>{f!.value}</span>
+                  {f!.sourceUrl && <ExtLink href={f!.sourceUrl} className="tiny text-link">Source · checked {formatDate(f!.checkedAt)}</ExtLink>}
+                </span>
+              </td>
+            </tr>
+          ))}
         </tbody>
       </table>
     </div>

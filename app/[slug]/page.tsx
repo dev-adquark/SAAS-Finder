@@ -53,7 +53,6 @@ const REVIEW_STATUS: Record<string, { label: string; tone: string }> = {
   REVIEWED: { label: "Editor reviewed", tone: "ok" },
   IN_PROGRESS: { label: "Review in progress", tone: "info" },
   NEEDS_UPDATE: { label: "Update pending", tone: "pending" },
-  NOT_STARTED: { label: "Hands-on review pending", tone: "info" },
 };
 
 const TOC = [
@@ -75,7 +74,7 @@ export default async function ProductReview({ params }: Params) {
   const cta = { pageType: "product" as const, pageSlug: p.slug };
   const other = (pair: (typeof pairs)[number]) => findProduct(catalog, pair.productA === p.slug ? pair.productB : pair.productA)!;
   const ps = pricingState(p);
-  const status = REVIEW_STATUS[p.review.reviewStatus];
+  const status = REVIEW_STATUS[p.review.reviewStatus] as { label: string; tone: string } | undefined;
 
   return (
     <div style={catStyle(p.categorySlug)} className="has-sticky-cta">
@@ -91,7 +90,7 @@ export default async function ProductReview({ params }: Params) {
               <div className="chip-row" style={{ marginTop: 16 }}>
                 {category && <Link className="chip" href={routes.category(category.slug)}><CategoryIcon slug={category.slug} size={13} /> {category.name}</Link>}
                 {p.subcategory && <span className="chip">{p.subcategory}</span>}
-                <span className={`status ${status.tone}`}>{status.label}</span>
+                {status && <span className={`status ${status.tone}`}>{status.label}</span>}
               </div>
               <div className="id-title">
                 <h1>{p.name} <span className="serif muted">review</span></h1>
@@ -225,16 +224,20 @@ export default async function ProductReview({ params }: Params) {
               <p className="small">{p.comparison.ease ?? p.comparison.learning ?? p.comparison.setup ?? "Not assessed"}</p>
               <span className="tiny muted">Editorial assessment</span>
             </div>
-            <div className="panel mini-panel">
-              <h3><IconShield size={18} /> Security &amp; privacy</h3>
-              {fact(p, "security") && <p className="small">{fact(p, "security")?.value}</p>}
-              {p.sources.find((x) => x.kind === "SECURITY" && x.status === "VERIFIED") ? <a className="tiny text-link" href={p.sources.find((x) => x.kind === "SECURITY" && x.status === "VERIFIED")!.url} target="_blank" rel="nofollow noopener noreferrer">Official security page ↗</a> : <span className="tiny muted">No official security page verified yet</span>}
-            </div>
-            <div className="panel mini-panel">
-              <h3><IconUsers size={18} /> Support</h3>
-              {fact(p, "support") && <p className="small">{fact(p, "support")?.value}</p>}
-              {p.sources.find((x) => x.kind === "HELP_CENTER" && x.status === "VERIFIED") ? <a className="tiny text-link" href={p.sources.find((x) => x.kind === "HELP_CENTER" && x.status === "VERIFIED")!.url} target="_blank" rel="nofollow noopener noreferrer">Official help center ↗</a> : <span className="tiny muted">No help center verified yet</span>}
-            </div>
+            {fact(p, "security") && (
+              <div className="panel mini-panel">
+                <h3><IconShield size={18} /> Security &amp; privacy</h3>
+                <p className="small">{fact(p, "security")!.value}</p>
+                {p.sources.find((x) => x.kind === "SECURITY" && x.status === "VERIFIED") && <a className="tiny text-link" href={p.sources.find((x) => x.kind === "SECURITY" && x.status === "VERIFIED")!.url} target="_blank" rel="nofollow noopener noreferrer">Official security page ↗</a>}
+              </div>
+            )}
+            {fact(p, "support") && (
+              <div className="panel mini-panel">
+                <h3><IconUsers size={18} /> Support</h3>
+                <p className="small">{fact(p, "support")!.value}</p>
+                {p.sources.find((x) => x.kind === "HELP_CENTER" && x.status === "VERIFIED") && <a className="tiny text-link" href={p.sources.find((x) => x.kind === "HELP_CENTER" && x.status === "VERIFIED")!.url} target="_blank" rel="nofollow noopener noreferrer">Official help center ↗</a>}
+              </div>
+            )}
           </section>
 
           <section className="section-gap reveal" id="use-cases">
@@ -250,7 +253,7 @@ export default async function ProductReview({ params }: Params) {
                   </Link>
                 ))}
               </div>
-            ) : <p className="muted small">Not yet featured in a best-for guide.</p>}
+            ) : null}
           </section>
 
           {/* 11. Comparison highlights */}
@@ -341,7 +344,7 @@ export default async function ProductReview({ params }: Params) {
           <section className="panel section-gap reveal" id="editorial-notes">
             <h2>Editorial notes</h2>
             <p className="small">{p.review.verdict ?? p.review.editorialSummary}</p>
-            <p className="tiny muted">Review status: {status.label}. Editorial judgements (summary, pros, cons, scores, feature breakdown) are FindMy.tech&apos;s opinion; vendor facts and prices are shown only when verified against official sources.</p>
+            <p className="tiny muted">{status ? `Review status: ${status.label}. ` : ""}Editorial judgements (summary, pros, cons, scores, feature breakdown) are FindMy.tech&apos;s opinion; vendor facts and prices are shown only when verified against official sources.</p>
           </section>
 
           {/* 14. Affiliate CTA */}
