@@ -328,7 +328,7 @@ export default async function ProductReview({ params }: Params) {
 
           <section className="section-gap reveal" id="facts">
             <h2>{p.name} product facts</h2>
-            <FactsTable product={p} keys={["company", "founded", "headquarters", "audience", "freePlan", "freeTrial", "billingOptions", "usageLimits"]} title={`${p.name} product facts`} />
+            <FactsTable product={p} keys={["company", "founded", "headquarters", "audience", "freePlan", "freeTrial", "billingOptions", "usageLimits", "reviewSummary", "topPros", "topCons"]} title={`${p.name} product facts`} />
           </section>
 
           <ResourceCenter product={p} />

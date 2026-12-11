@@ -22,6 +22,9 @@ export const FACT_LABELS: Record<string, string> = {
   freeTrial: "Free trial",
   billingOptions: "Billing options",
   usageLimits: "Usage limits",
+  reviewSummary: "Review summary (G2)",
+  topPros: "Top pros (G2)",
+  topCons: "Top cons (G2)",
 };
 
 const SOURCE_LABEL: Record<SourceKind, string> = {

@@ -334,10 +334,11 @@ export const listingHash = (f: ListingFields) => createHash("sha256").update(can
  * Product fields G2 may fill automatically. Fill-if-empty only: an editor-maintained value is never
  * replaced by G2 data. Extend deliberately — every other product field is editorial or official-crawl.
  */
-export const G2_AUTO_FIELDS = ["vendor"] as const;
+export const G2_AUTO_FIELDS = ["vendor", "tagline"] as const;
 
-export function autoFill(product: { vendor: string | null }, l: Pick<G2Listing, "vendorName">): Partial<Record<(typeof G2_AUTO_FIELDS)[number], string>> {
+export function autoFill(product: { vendor: string | null; tagline?: string | null }, l: Pick<G2Listing, "vendorName"> & { description?: string | null }): Partial<Record<(typeof G2_AUTO_FIELDS)[number], string>> {
   const out: Partial<Record<(typeof G2_AUTO_FIELDS)[number], string>> = {};
   if (!product.vendor?.trim() && l.vendorName) out.vendor = l.vendorName.slice(0, 120);
+  if (product.tagline !== undefined && !product.tagline?.trim() && l.description?.trim()) out.tagline = l.description.trim().slice(0, 300);
   return out;
 }

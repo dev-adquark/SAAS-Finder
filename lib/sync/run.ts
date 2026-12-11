@@ -24,16 +24,17 @@ import { isOfficialUrl, officialDomains } from "@/lib/research/evidence";
 import { abortRun, apifyActor, apifyConfigured, datasetItems, getRun, scrub, startActorRun, TERMINAL } from "@/lib/sync/apify";
 import { crawlInput } from "@/lib/sync/crawl-input";
 import { acceptChange } from "@/lib/sync/review";
+import { storedComparisonKeys } from "@/lib/content/comparison-schema";
 import { productSlugProblem } from "@/lib/seo/routes";
 import { logoDevKey, logoDomain, verifyLogo } from "@/lib/logos/logo-dev";
 import { preflightActorCall, preflightLogoPhase } from "@/lib/sync/preflight";
 import { claimOutboundCall } from "@/lib/sync/trigger-guard";
 import {
   autoFill, changedFields, G2, g2Actor, g2Input, g2PageUrl, listingHash, matchListing, mergeField, parseG2Item,
-  LISTING_FIELDS, type CatalogEntry, type G2Listing as G2ListingRecord, type G2Target, type ListingFields,
+  LISTING_FIELDS, type CatalogEntry, type G2Listing as G2ListingRecord, type G2Summary, type G2Target, type ListingFields,
 } from "@/lib/sync/g2";
 import { dedupeKey, evaluateDiscovered, evaluatePage, type Claims, type Outcome, type Proposal } from "@/lib/sync/diff";
-import { extractFacts, normalizeUrl, validateItem } from "@/lib/sync/extract";
+import { extractComparisonValues, extractFacts, normalizeUrl, validateItem } from "@/lib/sync/extract";
 
 export const SYNC = {
   // No retries: one scheduled attempt per cycle. If it fails, the cycle is done — the next attempt
@@ -562,7 +563,13 @@ async function processItem(run: SyncRun, raw: unknown, cache: Map<string, Produc
       if (e.status === "OK" && e.officialText) {
         const kind = String(e.page.kind);
         if (kind === "SECURITY" || kind === "HELP_CENTER" || kind === "INTEGRATIONS") await writeDetectedFacts(tx, e.page.productId, extractFacts(e.officialText, kind), e.page.url, true, at);
-        else if (run.phase === 1 || kind === "PRICING") await writeDetectedFacts(tx, e.page.productId, extractFacts(e.officialText, "PRICING"), e.page.url, true, at);
+        else if (run.phase === 1 || kind === "PRICING") {
+          const detected = extractFacts(e.officialText, "PRICING");
+          // Comparison-schema booleans not already covered by facts; stored as unverified facts, never over VERIFIED.
+          const cat = await tx.product.findUnique({ where: { id: e.page.productId }, select: { category: { select: { slug: true } } } });
+          if (cat) for (const [k, v] of extractComparisonValues(e.officialText, storedComparisonKeys(cat.category.slug))) if (!detected.has(k)) detected.set(k, v);
+          await writeDetectedFacts(tx, e.page.productId, detected, e.page.url, true, at);
+        }
       }
       if (o) {
         const { sources, facts } = o.reverified;
@@ -691,8 +698,8 @@ async function writeListing(run: SyncRun, ctx: G2Context, productId: string | nu
       await tx.g2Listing.create({ data: { ...(data as Prisma.G2ListingUncheckedCreateInput), g2Slug, productId, name: String(full.name ?? g2Slug), g2Url: String(full.g2Url ?? `https://www.g2.com/products/${g2Slug}/reviews`), contentHash: hash } });
     }
     if (!productId) return;
-    const product = await tx.product.findUniqueOrThrow({ where: { id: productId }, select: { vendor: true } });
-    const fill = autoFill(product, { vendorName: (full.vendorName as string | null) ?? null });
+    const product = await tx.product.findUniqueOrThrow({ where: { id: productId }, select: { vendor: true, tagline: true } });
+    const fill = autoFill(product, { vendorName: (full.vendorName as string | null) ?? null, description: (full.description as string | null) ?? null });
     if (Object.keys(fill).length) {
       await tx.product.update({ where: { id: productId }, data: fill });
       fields.push(...Object.keys(fill).map((k) => `product.${k}`));
@@ -758,6 +765,7 @@ async function processG2Item(run: SyncRun, raw: unknown, ctx: G2Context) {
     // The summary's rating scale is inferred; a listing row's explicit-scale rating from this run wins.
     const explicit = ((statsOf(await db.syncRun.findUniqueOrThrow({ where: { id: run.id }, select: { stats: true } })).g2ExplicitRating as string[] | undefined) ?? []).includes(rec.g2Slug);
     await writeListing(run, ctx, entry.id, rec.g2Slug, { reviewSummary: rec.data, ...(explicit ? {} : { rating: rec.data.rating }), reviewCount: rec.data.totalReviews, dataAsOf: rec.dataAsOf });
+    await writeDetectedFacts(db, entry.id, g2SummaryFacts(rec.data), `https://www.g2.com/products/${rec.g2Slug}/reviews`, false);
   } else if (rec.kind === "review") {
     const cur = await db.g2Listing.findUnique({ where: { g2Slug: rec.g2Slug }, select: { recentReviews: true } });
     await writeListing(run, ctx, entry.id, rec.g2Slug, { recentReviews: accumulate(cur?.recentReviews, run.id, rec.data, "id", G2.maxReviewsPerProduct) });
@@ -774,6 +782,21 @@ function g2Facts(l: G2ListingRecord): Map<string, string> {
   if (l.targetAudience) m.set("audience", l.targetAudience);
   if (l.freeTrialDays) m.set("freeTrial", `${l.freeTrialDays}-day free trial`);
   if (l.hasFreePlan !== null) m.set("freePlan", l.hasFreePlan ? "Yes" : "No");
+  else if (l.pricingType) {
+    const pt = l.pricingType.toLowerCase();
+    if (pt.includes("freemium")) m.set("freePlan", "Yes (Freemium)");
+    else if (pt.includes("free") && !pt.includes("trial")) m.set("freePlan", "Yes");
+  }
+  return m;
+}
+
+/** Facts from a G2 review summary: summary text and the three most-mentioned pros / cons. */
+function g2SummaryFacts(d: G2Summary["data"]): Map<string, string> {
+  const m = new Map<string, string>();
+  const top = (xs: { label: string; mentions: number }[]) => [...xs].sort((a, b) => b.mentions - a.mentions).slice(0, 3).map((x) => x.label).join(", ");
+  if (d.summaryText) m.set("reviewSummary", d.summaryText);
+  if (d.pros?.length) m.set("topPros", top(d.pros));
+  if (d.cons?.length) m.set("topCons", top(d.cons));
   return m;
 }
 
