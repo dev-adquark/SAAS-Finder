@@ -113,14 +113,14 @@ export default async function ProductReview({ params }: Params) {
               </div>
               <dl>
                 <div><dt>Category</dt><dd>{category?.name}</dd></div>
-                <div><dt>Pricing</dt><dd><span className={`status ${ps.tone}`}>{ps.label}</span></dd></div>
-                <div><dt>Free plan</dt><dd>{fact(p, "freePlan")?.value ?? "Not verified"}</dd></div>
-                <div><dt>Free trial</dt><dd>{fact(p, "freeTrial")?.value ?? "Not verified"}</dd></div>
+                <div><dt>Pricing</dt><dd>{ps.kind === "unverified" ? (p.pricing.length ? pricingSummary(p) : <a className="text-link" href={p.officialUrl} target="_blank" rel="nofollow noopener noreferrer">See vendor website ↗</a>) : <span className={`status ${ps.tone}`}>{ps.label}</span>}</dd></div>
+                {fact(p, "freePlan") && <div><dt>Free plan</dt><dd>{fact(p, "freePlan")?.value}</dd></div>}
+                {fact(p, "freeTrial") && <div><dt>Free trial</dt><dd>{fact(p, "freeTrial")?.value}</dd></div>}
                 <div><dt>Best for</dt><dd>{p.review.bestFor[0]}</dd></div>
-                <div><dt>Last checked</dt><dd>{formatDate(p.pricingLastChecked) ?? "Not yet"}</dd></div>
+                {p.pricingLastChecked && <div><dt>Last checked</dt><dd>{formatDate(p.pricingLastChecked)}</dd></div>}
                 <div><dt>Updated</dt><dd>{formatDate(p.contentUpdatedAt)}</dd></div>
                 {p.vendor && <div><dt>Vendor</dt><dd>{fact(p, "company")?.value ?? p.vendor}</dd></div>}
-                <div><dt>Official sources</dt><dd>{verifiedSources(p).length || "Not yet verified"}</dd></div>
+                {verifiedSources(p).length > 0 && <div><dt>Official sources</dt><dd>{verifiedSources(p).length}</dd></div>}
                 {p.g2 && <div><dt>On G2</dt><dd><a className="text-link" href={p.g2.url} target="_blank" rel="nofollow noopener noreferrer" title={`G2 user rating, as of ${formatDate(p.g2.dataAsOf) ?? "the last sync"}. Not FindMy.tech's editorial score.`}>{p.g2.rating.toFixed(1)}/5 · {p.g2.reviewCount.toLocaleString("en-US")} reviews ↗</a></dd></div>}
               </dl>
               <a className="text-link small" href={p.officialUrl} target="_blank" rel="nofollow noopener">Official website ↗</a>
@@ -152,11 +152,11 @@ export default async function ProductReview({ params }: Params) {
             <h2 id="facts-title" className="sr-only">Quick facts</h2>
             <div className="stat-grid">
               <div className="stat"><div className="k">Category</div><div className="v">{category?.name}</div></div>
-              <div className="stat"><div className="k">Pricing</div><div className="v">{p.pricing.length ? pricingSummary(p) : "Varies"}</div></div>
+              <div className="stat"><div className="k">Pricing</div><div className="v">{p.pricing.length ? pricingSummary(p) : <a className="text-link" href={p.officialUrl} target="_blank" rel="nofollow noopener noreferrer">See vendor website ↗</a>}</div></div>
               <div className="stat"><div className="k">Best for</div><div className="v">{p.review.bestFor.slice(0, 2).join(", ")}</div></div>
-              <div className="stat"><div className="k">Editorial score</div><div className="v"><ScoreBadge product={p} /></div></div>
+              {typeof p.review.rating === "number" && p.review.reviewStatus !== "NOT_STARTED" && <div className="stat"><div className="k">Editorial score</div><div className="v"><ScoreBadge product={p} /></div></div>}
               <div className="stat"><div className="k">Key features</div><div className="v">{p.features.length} tracked</div></div>
-              <div className="stat"><div className="k">Last checked</div><div className="v">{formatDate(p.pricingLastChecked) ?? "Not yet verified"}</div></div>
+              {p.pricingLastChecked && <div className="stat"><div className="k">Last checked</div><div className="v">{formatDate(p.pricingLastChecked)}</div></div>}
             </div>
             {!hasPublishableRating(p) && p.review.rating !== null && (
               <p className="muted small" style={{ marginTop: 10 }}>The score is a provisional editorial signal based on positioning and documented features, not a completed hands-on review. See our <Link href={routes.methodology()}>methodology</Link>.</p>
@@ -227,12 +227,12 @@ export default async function ProductReview({ params }: Params) {
             </div>
             <div className="panel mini-panel">
               <h3><IconShield size={18} /> Security &amp; privacy</h3>
-              <p className="small">{fact(p, "security")?.value ?? "Not verified"}</p>
+              {fact(p, "security") && <p className="small">{fact(p, "security")?.value}</p>}
               {p.sources.find((x) => x.kind === "SECURITY" && x.status === "VERIFIED") ? <a className="tiny text-link" href={p.sources.find((x) => x.kind === "SECURITY" && x.status === "VERIFIED")!.url} target="_blank" rel="nofollow noopener noreferrer">Official security page ↗</a> : <span className="tiny muted">No official security page verified yet</span>}
             </div>
             <div className="panel mini-panel">
               <h3><IconUsers size={18} /> Support</h3>
-              <p className="small">{fact(p, "support")?.value ?? "Not verified"}</p>
+              {fact(p, "support") && <p className="small">{fact(p, "support")?.value}</p>}
               {p.sources.find((x) => x.kind === "HELP_CENTER" && x.status === "VERIFIED") ? <a className="tiny text-link" href={p.sources.find((x) => x.kind === "HELP_CENTER" && x.status === "VERIFIED")!.url} target="_blank" rel="nofollow noopener noreferrer">Official help center ↗</a> : <span className="tiny muted">No help center verified yet</span>}
             </div>
           </section>

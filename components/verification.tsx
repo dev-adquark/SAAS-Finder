@@ -78,7 +78,7 @@ export function SourcesPanel({ product }: { product: Product }) {
     <section className="panel section-gap sources-panel reveal" id="sources" aria-labelledby="sources-title">
       <div className="section-head" style={{ marginBottom: 8 }}>
         <h2 id="sources-title" style={{ margin: 0, display: "flex", gap: 10, alignItems: "center" }}><IconShield /> Sources &amp; verification</h2>
-        <span className={`status ${sources.length ? "ok" : "pending"}`}>{sources.length ? `${sources.length} official sources verified` : "Sources not yet verified"}</span>
+        {sources.length > 0 && <span className="status ok">{`${sources.length} official sources verified`}</span>}
       </div>
       {sources.length ? (
         <ul className="source-list">
@@ -90,9 +90,7 @@ export function SourcesPanel({ product }: { product: Product }) {
             </li>
           ))}
         </ul>
-      ) : (
-        <p className="muted small">We haven&apos;t yet verified official sources for this profile. Facts below are shown as &ldquo;Not verified&rdquo; until we do.</p>
-      )}
+      ) : null}
       <p className="tiny muted" style={{ marginTop: 12 }}>
         <IconInfo size={12} /> A fact or price is marked verified only when an exact quote from the vendor&apos;s official page supports it on the check date{checked ? ` (last source check: ${checked})` : ""}. See our <Link href={routes.methodology()}>methodology</Link>.
       </p>
@@ -144,9 +142,7 @@ export function FactsTable({ product, keys, title }: { product: Product; keys: s
                       <span>{f.value}</span>
                       {f.sourceUrl && <ExtLink href={f.sourceUrl} className="tiny text-link">Source · checked {formatDate(f.checkedAt)}</ExtLink>}
                     </span>
-                  ) : (
-                    <span className="muted">Not verified</span>
-                  )}
+                  ) : null}
                 </td>
               </tr>
             );
@@ -205,16 +201,18 @@ export function FreshnessStrip({ product }: { product: Product }) {
     ["Features checked", product.featuresCheckedAt],
     ["Sources checked", product.sourceCheckedAt],
   ];
+  const checked = rows.filter(([, date]) => date !== null);
+  if (!checked.length) return null;
   return (
     <ol className="fresh-strip" aria-label="Freshness">
-      {rows.map(([label, date]) => {
-        const f = date ? freshness(new Date(date), 90) : null;
-        const tone = !f ? "neutral" : f.state === "fresh" ? "ok" : f.state === "due-soon" ? "pending" : "danger";
+      {checked.map(([label, date]) => {
+        const f = freshness(new Date(date!), 90);
+        const tone = f.state === "fresh" ? "ok" : f.state === "due-soon" ? "pending" : "danger";
         return (
           <li key={label} className={`fresh ${tone}`}>
             <IconClock size={14} />
             <span className="tiny muted">{label}</span>
-            <strong className="small">{formatDate(date) ?? "Not yet checked"}</strong>
+            <strong className="small">{formatDate(date!)}</strong>
           </li>
         );
       })}
