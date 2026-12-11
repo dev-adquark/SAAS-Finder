@@ -49,6 +49,7 @@ export function Footer() {
           <nav aria-label="Company">
             <h2>Company</h2>
             <ul>
+              <li><Link href={routes.about()}>About</Link></li>
               <li><Link href={routes.contact()}>Contact</Link></li>
             </ul>
           </nav>

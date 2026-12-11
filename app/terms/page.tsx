@@ -18,6 +18,7 @@ export default function Terms() {
         <span className="eyebrow">Legal</span>
         <h1>Terms of use</h1>
         <div className="panel">
+          <p className="muted">[TODO: legal review pending. Entity: [Company Name]. Effective date: [Date]. Governing law: [Jurisdiction].]</p>
           <h2>What this site is</h2>
           <p>{SITE_NAME} publishes independent research, reviews, comparisons and buying guides about software products. By using this site, you agree to these terms. If you do not agree, please do not use the site.</p>
           <h2>Not advice, not a guarantee</h2>

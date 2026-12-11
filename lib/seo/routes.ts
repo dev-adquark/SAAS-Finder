@@ -22,6 +22,7 @@ const COMPARE_SEPARATOR = "-vs-";
 // Product reviews live at the site root (`/{product-slug}`), so every top-level static segment is
 // reserved and can never be used as a product slug.
 export const RESERVED_ROOT_SLUGS = new Set([
+  "about",
   "admin",
   "alternatives",
   "api",
@@ -87,6 +88,7 @@ export const routes = {
   disclosure: () => "/disclosure",
   privacy: () => "/privacy",
   terms: () => "/terms",
+  about: () => "/about",
   contact: () => "/contact",
   category: (slug: string) => `/category/${slug}`,
   categoryFaq: (slug: string) => `/category/${slug}/faq`,
