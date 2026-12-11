@@ -239,3 +239,28 @@ export function jsonLdOffers(scripts: string[]): Offer[] {
     return seen.has(k) ? false : (seen.add(k), true);
   });
 }
+
+/** Product facts detectable from official page text (pricing pages mostly). Values are unverified detections. */
+export function extractFacts(text: string): Map<string, string> {
+  const facts = new Map<string, string>();
+  const flat = text.replace(/\s+/g, " ").slice(0, 50_000);
+
+  if (/\bno free (plan|tier)\b/i.test(flat)) facts.set("freePlan", "No");
+  else if (/free\s+(plan|tier|forever|always)\b/i.test(flat)) facts.set("freePlan", "Yes");
+
+  const trialMatch = flat.match(/(\d+)[\s-]*days?\s*(free\s*)?trial/i) ?? flat.match(/free\s*trial[:\s]+(\d+)\s*day/i);
+  if (/\bno free trial\b/i.test(flat)) facts.set("freeTrial", "No");
+  else if (trialMatch) facts.set("freeTrial", `${trialMatch[1]}-day free trial`);
+  else if (/\bfree\s+trial\b/i.test(flat)) facts.set("freeTrial", "Yes");
+
+  const hasMonthly = /\b(monthly|month-to-month|per month)\b|\/mo\b/i.test(flat);
+  const hasAnnual = /\b(annual(ly)?|yearly|per year)\b|\/(yr|year)\b/i.test(flat);
+  if (hasMonthly && hasAnnual) facts.set("billingOptions", "Monthly and annual");
+  else if (hasAnnual) facts.set("billingOptions", "Annual only");
+  else if (hasMonthly) facts.set("billingOptions", "Monthly only");
+
+  const limits = flat.match(/\b(unlimited|up to \d+|limited to \d+|max(imum)? \d+)\s+(users?|seats?|projects?|workspaces?|storage|GB|requests?|calls?)\b/i);
+  if (limits) facts.set("usageLimits", limits[0]);
+
+  return facts;
+}

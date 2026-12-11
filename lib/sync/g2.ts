@@ -130,6 +130,11 @@ export type G2Listing = {
   rating: number | null;
   reviewCount: number | null;
   pricingType: string | null;
+  founded: string | null;
+  headquarters: string | null;
+  targetAudience: string | null;
+  freeTrialDays: number | null;
+  hasFreePlan: boolean | null;
   categories: string[];
   sponsored: boolean;
   dataAsOf: Date | null;
@@ -177,6 +182,11 @@ function listing(r: Record<string, unknown>): G2Listing | string {
     rating: rating5(r.ratingOutOfFive, r.ratingOutOfTen, reviewCount),
     reviewCount: reviewCount && reviewCount > 0 ? reviewCount : null,
     pricingType: str(r.pricingType, 60),
+    founded: str(r.founded ?? r.yearFounded, 20),
+    headquarters: str(r.hqLocation ?? r.headquarters ?? r.location, 150),
+    targetAudience: str(r.targetAudience ?? r.targetMarket, 200),
+    freeTrialDays: ((d) => (d !== null && d > 0 ? Math.round(d) : null))(num(r.freeTrialDays ?? r.trialDays)),
+    hasFreePlan: typeof r.hasFreePlan === "boolean" ? r.hasFreePlan : null,
     categories: [...new Set(cats.map((c) => str(c, 120)).filter((c): c is string => !!c))].slice(0, 25),
     sponsored: r.isSponsored === true,
     dataAsOf: date(r.dataAsOf) ?? date(r.scrapedAt),

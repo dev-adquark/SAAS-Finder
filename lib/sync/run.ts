@@ -33,7 +33,7 @@ import {
   LISTING_FIELDS, type CatalogEntry, type G2Listing as G2ListingRecord, type G2Target, type ListingFields,
 } from "@/lib/sync/g2";
 import { dedupeKey, evaluateDiscovered, evaluatePage, type Claims, type Outcome, type Proposal } from "@/lib/sync/diff";
-import { normalizeUrl, validateItem } from "@/lib/sync/extract";
+import { extractFacts, normalizeUrl, validateItem } from "@/lib/sync/extract";
 
 export const SYNC = {
   // No retries: one scheduled attempt per cycle. If it fails, the cycle is done — the next attempt
@@ -529,7 +529,7 @@ async function processItem(run: SyncRun, raw: unknown, cache: Map<string, Produc
   const requestUrl = raw && typeof raw === "object" ? ((raw as Record<string, unknown>).requestUrl ?? (raw as Record<string, unknown>).url) : null;
   const key = typeof requestUrl === "string" ? normalizeUrl(requestUrl) : null;
   const pages = key ? await db.syncPage.findMany({ where: { runId: run.id, phase: run.phase, url: key, processedAt: null } }) : [];
-  const evaluated: { page: (typeof pages)[number]; status: string; reason: string | null; httpStatus: number | null; hash: string | null; title: string | null; fetchedAt: Date | null; outcome: Outcome | null; proposals: Proposal[]; claims: ProductClaims }[] = [];
+  const evaluated: { page: (typeof pages)[number]; status: string; reason: string | null; httpStatus: number | null; hash: string | null; title: string | null; fetchedAt: Date | null; outcome: Outcome | null; proposals: Proposal[]; claims: ProductClaims; officialText: string | null }[] = [];
   for (const page of pages) {
     const claims = await claimsFor(page.productId, cache);
     if (!claims) continue;
@@ -544,7 +544,7 @@ async function processItem(run: SyncRun, raw: unknown, cache: Map<string, Produc
       const p = evaluateDiscovered(claims, page.kind, result);
       if (p) proposals = [p];
     }
-    evaluated.push({ page, status: result.status, reason: result.reason, httpStatus: result.httpStatus, hash: result.page?.contentHash ?? null, title: result.page?.title ?? null, fetchedAt: result.page?.fetchedAt ?? null, outcome, proposals, claims });
+    evaluated.push({ page, status: result.status, reason: result.reason, httpStatus: result.httpStatus, hash: result.page?.contentHash ?? null, title: result.page?.title ?? null, fetchedAt: result.page?.fetchedAt ?? null, outcome, proposals, claims, officialText: result.page?.text ?? null });
   }
 
   await db.$transaction(async (tx) => {
@@ -559,6 +559,7 @@ async function processItem(run: SyncRun, raw: unknown, cache: Map<string, Produc
           outcome: o ? { checked: o.checked, reverified: o.reverified, proposals: e.proposals.length } : { proposals: e.proposals.length },
         },
       });
+      if ((run.phase === 1 || e.page.kind === "PRICING") && e.status === "OK" && e.officialText) await writeDetectedFacts(tx, e.page.productId, extractFacts(e.officialText), e.page.url, true, at);
       if (o) {
         const { sources, facts } = o.reverified;
         if (sources.length) {
@@ -719,6 +720,7 @@ async function processG2Item(run: SyncRun, raw: unknown, ctx: G2Context) {
     const fresh = !entry.g2Slug;
     attach(entry, rec.g2Slug);
     await writeListing(run, ctx, entry.id, rec.g2Slug, listingPatch(rec, entry));
+    await writeDetectedFacts(db, entry.id, g2Facts(rec), rec.g2Url, false);
     if (rec.rating !== null) await addToRunList(run.id, "g2ExplicitRating", rec.g2Slug);
     if (fresh) await markNewlyMatched(run, entry.id);
     return bump(run.id, { g2Scanned: 1, g2Matched: 1 });
@@ -757,6 +759,33 @@ async function processG2Item(run: SyncRun, raw: unknown, ctx: G2Context) {
     await writeListing(run, ctx, entry.id, rec.g2Slug, { recentReviews: accumulate(cur?.recentReviews, run.id, rec.data, "id", G2.maxReviewsPerProduct) });
   }
   return bump(run.id, { g2Scanned: 1, g2Matched: 1 });
+}
+
+/** Facts G2 states about a listing (company, founded, HQ, audience, trial, free plan). */
+function g2Facts(l: G2ListingRecord): Map<string, string> {
+  const m = new Map<string, string>();
+  if (l.vendorName) m.set("company", l.vendorName);
+  if (l.founded) m.set("founded", l.founded);
+  if (l.headquarters) m.set("headquarters", l.headquarters);
+  if (l.targetAudience) m.set("audience", l.targetAudience);
+  if (l.freeTrialDays) m.set("freeTrial", `${l.freeTrialDays}-day free trial`);
+  if (l.hasFreePlan !== null) m.set("freePlan", l.hasFreePlan ? "Yes" : "No");
+  return m;
+}
+
+/**
+ * Stores detected facts as unverified ProductFact rows. A VERIFIED fact is never touched; with
+ * overwrite=false (G2, a secondary source) an existing row of any status is also kept.
+ */
+async function writeDetectedFacts(client: Pick<typeof db, "productFact">, productId: string, facts: Map<string, string>, sourceUrl: string, overwrite: boolean, at = new Date()) {
+  for (const [key, raw] of facts) {
+    const value = raw.trim().slice(0, 300);
+    if (!value) continue;
+    const existing = await client.productFact.findUnique({ where: { productId_key: { productId, key } }, select: { id: true, status: true } });
+    const evidence = `Detected automatically from ${sourceUrl}`.slice(0, 500);
+    if (!existing) await client.productFact.create({ data: { productId, key, value, evidence, checkedAt: at, status: "NEEDS_VERIFICATION" } });
+    else if (overwrite && existing.status !== "VERIFIED") await client.productFact.update({ where: { id: existing.id }, data: { value, evidence, checkedAt: at, status: "NEEDS_VERIFICATION" } });
+  }
 }
 
 function listingPatch(l: G2ListingRecord, entry: CatalogEntry | null): ListingFields & { dataAsOf: Date | null; domainConflict?: boolean } {
