@@ -323,7 +323,8 @@ export const addChangelog = (productId: string, c: ChangelogInput) =>
 export const addLink = (productId: string, l: LinkInput) =>
   run(async () => {
     if (!(await db.product.count({ where: { id: productId } }))) throw new NotFoundError("Product not found");
-    return db.affiliateLink.create({ data: { productId, label: l.label!, url: l.url!, provider: l.provider ?? null, active: l.active === true, verifiedAt: l.active ? new Date() : null } });
+    if (l.active === true && !l.sourceUrl?.trim()) throw new InputError(["sourceUrl (where the partnership was verified) is required to activate an affiliate link"]);
+    return db.affiliateLink.create({ data: { productId, label: l.label!, url: l.url!, provider: l.provider ?? null, active: l.active === true, sourceUrl: l.sourceUrl ?? null, verifiedAt: l.active ? new Date() : null } });
   });
 
 export const updateLink = (id: string, l: LinkInput) =>
@@ -333,6 +334,8 @@ export const updateLink = (id: string, l: LinkInput) =>
     // Changing the URL of an active link requires re-verification.
     const urlChanged = l.url !== undefined && l.url !== current.url;
     const active = l.active ?? (urlChanged ? false : current.active);
+    const sourceUrl = l.sourceUrl !== undefined ? l.sourceUrl : current.sourceUrl;
+    if (active && !current.active && !sourceUrl?.trim()) throw new InputError(["sourceUrl (where the partnership was verified) is required to activate an affiliate link"]);
     return db.affiliateLink.update({ where: { id }, data: { ...l, active, verifiedAt: active ? (current.verifiedAt && !urlChanged ? current.verifiedAt : new Date()) : null } });
   });
 

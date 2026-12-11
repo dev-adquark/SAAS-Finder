@@ -14,8 +14,9 @@ export function formatPrice(pt: Pick<PricePoint, "price" | "currency" | "billing
   if (pt.billingPeriod === "FREE") return "Free";
   if (pt.price === null || !pt.currency) return pt.billingPeriod === "CUSTOM" ? "Custom — contact vendor" : "See vendor";
   const amount = new Intl.NumberFormat("en-US", { style: "currency", currency: pt.currency, maximumFractionDigits: pt.price % 1 === 0 ? 0 : 2 }).format(pt.price);
-  if (pt.unit) return amount;
-  return pt.billingPeriod ? `${amount} ${PERIOD[pt.billingPeriod]}` : amount;
+  const labelled = pt.currency === "USD" ? amount : `${amount} ${pt.currency}`;
+  if (pt.unit) return labelled;
+  return pt.billingPeriod ? `${labelled} ${PERIOD[pt.billingPeriod]}` : labelled;
 }
 
 /** Amount plus the vendor's unit wording, for compact summaries. */
@@ -32,7 +33,9 @@ export function lastCheckedText(product: Pick<Product, "pricingLastChecked">): s
 /** Short value for comparison tables; never shows an unverified price. */
 export function pricingSummary(product: Pick<Product, "pricing">): string {
   if (!product.pricing.length) return "Varies — see official pricing";
-  const plans = product.pricing.filter((p) => p.plan && p.price !== null && p.price > 0).slice(0, 1).map((p) => `From ${formatPrice(p)}${p.unit ? ` (${p.unit})` : ""}`);
+  const eligible = product.pricing.filter((p) => p.plan && p.price !== null && p.price > 0);
+  const cheapest = eligible.length ? eligible.reduce((a, b) => (b.price! < a.price! ? b : a)) : null;
+  const plans = cheapest ? [`From ${formatPrice(cheapest)}${cheapest.unit ? ` (${cheapest.unit})` : ""}`] : [];
   return plans.length ? plans.join("; ") : formatPrice(product.pricing[0]);
 }
 
@@ -47,6 +50,8 @@ export function pricingState(product: Pick<Product, "pricing" | "pricingLastChec
   const date = formatDate(product.pricingLastChecked);
   if (!product.pricing.length) return { kind: "unverified", tone: "pending", label: "Pricing not yet verified", detail: "Verify on the official pricing page" };
   if (product.pricing.every((p) => p.billingPeriod === "CUSTOM")) return { kind: "custom", tone: "info", label: "Custom pricing", detail: "Contact vendor" };
+  const hasNumericPrice = product.pricing.some((p) => p.billingPeriod === "FREE" || (p.price !== null && p.price !== undefined));
+  if (!hasNumericPrice) return { kind: "unverified", tone: "pending", label: "Pricing not yet verified", detail: "Verify on the official pricing page" };
   if (product.pricingRegionNote || product.pricing.some((p) => p.regionDependent)) return { kind: "region", tone: "ok", label: date ? `Verified ${date.replace(/, \d{4}$/, "")} · region-dependent` : "Region-dependent pricing", detail: product.pricingRegionNote ?? "Pricing varies by region" };
   return { kind: "verified", tone: "ok", label: date ? `✓ Verified ${date}` : "Pricing verified", detail: "Official pricing" };
 }

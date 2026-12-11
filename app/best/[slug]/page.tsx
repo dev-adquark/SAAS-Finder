@@ -117,7 +117,7 @@ export default async function BestForPage({ params }: Params) {
           <h2 className="section-gap" style={{ marginTop: 32 }}>The picks</h2>
           {picks.map(({ product: p, ref }, i) => (
             <article className={`panel section-gap pick reveal${i === 0 ? " top" : ""}`} key={p.slug} id={`pick-${p.slug}`} style={catStyle(p.categorySlug)}>
-              <span className="pick-rank" aria-label={`Pick ${i + 1}`}>{i + 1}</span>
+              <span className="pick-rank" aria-hidden="true">{i === 0 ? <IconStar size={16} /> : null}</span>
               <div>
                 <div className="pcard-head" style={{ justifyContent: "space-between", flexWrap: "wrap" }}>
                   <div style={{ display: "flex", gap: 12, alignItems: "center" }}>

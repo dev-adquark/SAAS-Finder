@@ -115,14 +115,11 @@ export default async function AlternativesPage({ params }: Params) {
               <div className="spectrum-track" aria-hidden="true" />
               <div className="spectrum-labels"><span>← More similar</span><span>More different →</span></div>
               <div className="spectrum-zones">
-                {ZONES.map((label, z) => {
-                  const inZone = alts.filter(({ product: a }) => closeness(p, a) === z);
+                {ZONES.map((label, z) => ({ label, z, inZone: alts.filter(({ product: a }) => closeness(p, a) === z) })).filter((g) => g.inZone.length > 0).map(({ label, inZone }) => {
                   return (
                     <div className="spectrum-zone" key={label}>
                       <h3>{label}</h3>
-                      {inZone.length ? (
-                        <div className="chip-row">{inZone.map(({ product: a }) => <a key={a.slug} href={`#alt-${a.slug}`} style={catStyle(a.categorySlug)}><Monogram name={a.name} slug={a.slug} logo={a.logo} categorySlug={a.categorySlug} size="sm" />{a.name}</a>)}</div>
-                      ) : <p className="tiny muted">None in this set</p>}
+                      <div className="chip-row">{inZone.map(({ product: a }) => <a key={a.slug} href={`#alt-${a.slug}`} style={catStyle(a.categorySlug)}><Monogram name={a.name} slug={a.slug} logo={a.logo} categorySlug={a.categorySlug} size="sm" />{a.name}</a>)}</div>
                     </div>
                   );
                 })}

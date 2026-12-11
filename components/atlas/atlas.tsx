@@ -107,7 +107,7 @@ export function Atlas({ c }: { c: Catalog }) {
   let t = 0;
   return (
     <div className="atlas" data-atlas>
-      <p className="atlas-caption" aria-hidden="true"><b>{tileCount}</b>tools mapped</p>
+      <p className="atlas-caption" aria-hidden="true"><b>{tileCount}</b>tools shown in map</p>
       <div className="atlas-stage">
         <div className="atlas-plane" />
         {rows.map((cat, r) => (
@@ -151,7 +151,7 @@ export function Atlas({ c }: { c: Catalog }) {
       </div>
       <div className="atlas-legend" aria-hidden="true">
         {rows.map((cat) => <span key={cat.slug} style={catStyle(cat.slug)}><i style={{ background: "var(--cat)" }} />{cat.name}</span>)}
-        <span><i className="line-key" />{lines.length} comparisons</span>
+        <span><i className="line-key" />{lines.length} comparisons shown in map</span>
         <span><i className="pin-key" />{verified} pricing verified</span>
       </div>
       <AtlasMotion />
