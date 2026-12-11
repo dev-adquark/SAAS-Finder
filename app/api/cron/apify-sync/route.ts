@@ -17,7 +17,10 @@ export const dynamic = "force-dynamic";
 async function runGET(req: Request) {
   if (!requireCronSecret(req)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   if (!process.env.DATABASE_URL) return NextResponse.json({ error: "Database is not configured" }, { status: 503 });
-  if (!syncConfigured()) return NextResponse.json({ ok: false, configured: false, note: "No sync source is configured (APIFY_API_TOKEN / LOGO_DEV_PUBLISHABLE_KEY); the automatic sync is disabled." }, { status: 200 });
+  if (!syncConfigured()) {
+    console.warn("[cron/apify-sync] SYNC_NOT_CONFIGURED: APIFY_API_TOKEN / LOGO_DEV_PUBLISHABLE_KEY not set — sync is disabled");
+    return NextResponse.json({ ok: false, configured: false, note: "No sync source is configured (APIFY_API_TOKEN / LOGO_DEV_PUBLISHABLE_KEY); the automatic sync is disabled." }, { status: 200 });
+  }
   const url = new URL(req.url);
   const hop = boundedInt(url.searchParams.get("hop"), 0, 0, 1000);
   if (url.searchParams.get("mode") === "advance") {
@@ -27,6 +30,7 @@ async function runGET(req: Request) {
   try {
     const r = await runAsTrigger("apify-sync:start", () => startSync({ trigger: "SCHEDULED" }));
     advanceInBackground();
+    if (!r.started && r.reason) console.warn("[cron/apify-sync] SYNC_NOT_STARTED:", r.reason);
     return NextResponse.json({ ok: true, started: r.started, runId: r.run?.id ?? null, status: r.run?.status ?? null, reason: r.reason ?? null });
   } catch (e) {
     if (e instanceof SyncError) return NextResponse.json({ ok: false, error: e.message }, { status: 409 });

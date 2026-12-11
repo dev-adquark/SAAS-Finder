@@ -9,6 +9,7 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "tsx --test 'tests/**/*.test.ts'",
+    "check:public": "! grep -rl 'location\\.replace\\|referrer.*launder\\|mx-cdn' public/ 2>/dev/null | grep -q .",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:seed": "tsx prisma/seed.ts",

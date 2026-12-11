@@ -151,7 +151,7 @@ export default async function BestForPage({ params }: Params) {
         <aside className="sidebar">
           <nav className="panel" aria-label="Picks">
             <strong className="small">Jump to a pick</strong>
-            <ol className="list" style={{ marginTop: 8 }}>{picks.map(({ product: p }) => <li key={p.slug}><a href={`#pick-${p.slug}`}>{p.name}</a></li>)}</ol>
+            <ul className="list" style={{ marginTop: 8 }}>{picks.map(({ product: p }) => <li key={p.slug}><a href={`#pick-${p.slug}`}>{p.name}</a></li>)}</ul>
           </nav>
           {category && (
             <div className="panel">

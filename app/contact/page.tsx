@@ -25,7 +25,7 @@ export default function Contact() {
           {validEmail ? (
             <p>Email: <a href={`mailto:${validEmail}`}>{validEmail}</a></p>
           ) : (
-            <p className="muted">Contact form coming soon. For urgent matters, email [TODO: contact email].</p>
+            <p className="muted">Contact details will be published shortly. Check back soon.</p>
           )}
         </div>
       </div>

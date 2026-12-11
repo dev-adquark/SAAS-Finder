@@ -58,6 +58,46 @@ export const COMPARISON_SCHEMAS: Record<string, ComparisonField[]> = {
     { key: "privacy", label: "Privacy controls" },
     pricing,
   ],
+  accounting: [
+    { key: "invoicing", label: "Invoicing" },
+    { key: "expenses", label: "Expense tracking" },
+    { key: "payroll", label: "Payroll add-on" },
+    { key: "reporting", label: "Financial reports" },
+    { key: "multiCurrency", label: "Multi-currency" },
+    pricing,
+  ],
+  antivirus: [
+    { key: "platforms", label: "Platforms" },
+    { key: "realTime", label: "Real-time protection" },
+    { key: "vpn", label: "VPN included" },
+    { key: "devices", label: "Devices per plan" },
+    { key: "performance", label: "System impact" },
+    pricing,
+  ],
+  voip: [
+    { key: "minutes", label: "Unlimited minutes" },
+    { key: "mobile", label: "Mobile app" },
+    { key: "video", label: "Video calling" },
+    { key: "integrations", label: "CRM integrations" },
+    { key: "setup", label: "Setup effort" },
+    pricing,
+  ],
+  payroll: [
+    { key: "filingService", label: "Tax filing" },
+    { key: "directDeposit", label: "Direct deposit" },
+    { key: "benefits", label: "Benefits admin" },
+    { key: "states", label: "Multi-state" },
+    { key: "contractors", label: "Contractor support" },
+    pricing,
+  ],
+  "web-hosting": [
+    { key: "storage", label: "Storage" },
+    { key: "bandwidth", label: "Bandwidth" },
+    { key: "ssl", label: "Free SSL" },
+    { key: "support", label: "Support" },
+    { key: "uptime", label: "Uptime SLA" },
+    pricing,
+  ],
 };
 
 const FALLBACK_SCHEMA: ComparisonField[] = [pricing];
