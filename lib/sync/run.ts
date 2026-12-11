@@ -559,7 +559,11 @@ async function processItem(run: SyncRun, raw: unknown, cache: Map<string, Produc
           outcome: o ? { checked: o.checked, reverified: o.reverified, proposals: e.proposals.length } : { proposals: e.proposals.length },
         },
       });
-      if ((run.phase === 1 || e.page.kind === "PRICING") && e.status === "OK" && e.officialText) await writeDetectedFacts(tx, e.page.productId, extractFacts(e.officialText), e.page.url, true, at);
+      if (e.status === "OK" && e.officialText) {
+        const kind = String(e.page.kind);
+        if (kind === "SECURITY" || kind === "HELP_CENTER" || kind === "INTEGRATIONS") await writeDetectedFacts(tx, e.page.productId, extractFacts(e.officialText, kind), e.page.url, true, at);
+        else if (run.phase === 1 || kind === "PRICING") await writeDetectedFacts(tx, e.page.productId, extractFacts(e.officialText, "PRICING"), e.page.url, true, at);
+      }
       if (o) {
         const { sources, facts } = o.reverified;
         if (sources.length) {

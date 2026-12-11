@@ -241,26 +241,95 @@ export function jsonLdOffers(scripts: string[]): Offer[] {
 }
 
 /** Product facts detectable from official page text (pricing pages mostly). Values are unverified detections. */
-export function extractFacts(text: string): Map<string, string> {
+export function extractFacts(text: string, sourceKind?: string): Map<string, string> {
   const facts = new Map<string, string>();
   const flat = text.replace(/\s+/g, " ").slice(0, 50_000);
 
-  if (/\bno free (plan|tier)\b/i.test(flat)) facts.set("freePlan", "No");
-  else if (/free\s+(plan|tier|forever|always)\b/i.test(flat)) facts.set("freePlan", "Yes");
+  if (!sourceKind || sourceKind === "PRICING") {
+    if (/\bno free (plan|tier)\b/i.test(flat)) facts.set("freePlan", "No");
+    else if (/free\s+(plan|tier|forever|always)\b/i.test(flat)) facts.set("freePlan", "Yes");
 
-  const trialMatch = flat.match(/(\d+)[\s-]*days?\s*(free\s*)?trial/i) ?? flat.match(/free\s*trial[:\s]+(\d+)\s*day/i);
-  if (/\bno free trial\b/i.test(flat)) facts.set("freeTrial", "No");
-  else if (trialMatch) facts.set("freeTrial", `${trialMatch[1]}-day free trial`);
-  else if (/\bfree\s+trial\b/i.test(flat)) facts.set("freeTrial", "Yes");
+    const trialMatch = flat.match(/(\d+)[\s-]*days?\s*(free\s*)?trial/i) ?? flat.match(/free\s*trial[:\s]+(\d+)\s*day/i);
+    if (/\bno free trial\b/i.test(flat)) facts.set("freeTrial", "No");
+    else if (trialMatch) facts.set("freeTrial", `${trialMatch[1]}-day free trial`);
+    else if (/\bfree\s+trial\b/i.test(flat)) facts.set("freeTrial", "Yes");
 
-  const hasMonthly = /\b(monthly|month-to-month|per month)\b|\/mo\b/i.test(flat);
-  const hasAnnual = /\b(annual(ly)?|yearly|per year)\b|\/(yr|year)\b/i.test(flat);
-  if (hasMonthly && hasAnnual) facts.set("billingOptions", "Monthly and annual");
-  else if (hasAnnual) facts.set("billingOptions", "Annual only");
-  else if (hasMonthly) facts.set("billingOptions", "Monthly only");
+    const hasMonthly = /\b(monthly|month-to-month|per month)\b|\/mo\b/i.test(flat);
+    const hasAnnual = /\b(annual(ly)?|yearly|per year)\b|\/(yr|year)\b/i.test(flat);
+    if (hasMonthly && hasAnnual) facts.set("billingOptions", "Monthly and annual");
+    else if (hasAnnual) facts.set("billingOptions", "Annual only");
+    else if (hasMonthly) facts.set("billingOptions", "Monthly only");
 
-  const limits = flat.match(/\b(unlimited|up to \d+|limited to \d+|max(imum)? \d+)\s+(users?|seats?|projects?|workspaces?|storage|GB|requests?|calls?)\b/i);
-  if (limits) facts.set("usageLimits", limits[0]);
+    const limits = flat.match(/\b(unlimited|up to \d+|limited to \d+|max(imum)? \d+)\s+(users?|seats?|projects?|workspaces?|storage|GB|requests?|calls?)\b/i);
+    if (limits) facts.set("usageLimits", limits[0]);
+  }
+
+  if (sourceKind === "SECURITY") {
+    const certs: string[] = [];
+    if (/\bSOC\s*2\b/i.test(flat)) certs.push("SOC 2");
+    if (/\bISO\s*27001\b/i.test(flat)) certs.push("ISO 27001");
+    if (/\bGDPR\b/i.test(flat)) certs.push("GDPR compliant");
+    if (/\bHIPAA\b/i.test(flat)) certs.push("HIPAA");
+    if (/\bSSO\b|\bSAML\b/i.test(flat)) certs.push("SSO/SAML");
+    if (/\b2FA\b|\btwo.factor\b|\bmfa\b/i.test(flat)) certs.push("2FA/MFA");
+    if (/\bend.to.end encrypt/i.test(flat)) certs.push("E2E encryption");
+    if (/\bAES.?256\b/i.test(flat)) certs.push("AES-256");
+    if (certs.length) facts.set("security", certs.join(", "));
+  }
+
+  if (sourceKind === "HELP_CENTER") {
+    const support: string[] = [];
+    if (/\blive\s*chat\b/i.test(flat)) support.push("Live chat");
+    if (/\bemail\s*(support|ticket)/i.test(flat)) support.push("Email support");
+    if (/\bphone\s*support\b|\bcall\s*us\b/i.test(flat)) support.push("Phone support");
+    if (/\b24\/7\b|\b24.hours?\b/i.test(flat)) support.push("24/7 availability");
+    if (/\bdedicated\s*(account|success)\s*manager/i.test(flat)) support.push("Dedicated account manager");
+    if (/\bcommunity\s*forum/i.test(flat)) support.push("Community forum");
+    if (support.length) facts.set("support", support.join(", "));
+  }
+
+  if (sourceKind === "INTEGRATIONS") {
+    const countMatch = flat.match(/(\d{2,4})\+?\s*(native\s*)?(app|integration|connector|partner)/i);
+    if (countMatch) facts.set("integrations", `${countMatch[1]}+ integrations`);
+    else if (/\bzapier\b.*\bmake\b|\bmake\b.*\bzapier\b/i.test(flat)) facts.set("integrations", "Zapier, Make and more");
+    else if (/\bzapier\b/i.test(flat)) facts.set("integrations", "Zapier and more");
+  }
+
+  const platforms: string[] = [];
+  if (/\bweb\s*app\b|\bbrowser.based\b/i.test(flat)) platforms.push("Web");
+  if (/\bmobile\s*app\b|\bios\b.*\bandroid\b|\bandroid\b.*\bios\b/i.test(flat)) platforms.push("iOS, Android");
+  else if (/\bios\b|\biphone\b|\bipad\b/i.test(flat)) platforms.push("iOS");
+  else if (/\bandroid\b/i.test(flat)) platforms.push("Android");
+  if (/\bwindows\s+desktop\b|\bwindows\s+app\b/i.test(flat)) platforms.push("Windows");
+  if (/\bmac\s*(os|app)\b|\bmacos\b/i.test(flat)) platforms.push("Mac");
+  if (platforms.length > 1) facts.set("platforms", platforms.join(", "));
 
   return facts;
+}
+
+const DETECTORS: Record<string, RegExp[]> = {
+  freePlan: [/free\s+(plan|tier|forever)/i],
+  freeTrial: [/free\s+trial/i, /try\s+for\s+free/i],
+  mobileApp: [/mobile\s+app|ios\s+app|android\s+app/i],
+  apiAccess: [/\bapi\b.*access|\brest\s*api\b|\bgraphql\b/i],
+  ssoSupport: [/\bsso\b|\bsaml\b|\bsingle\s+sign.on/i],
+  twoFactor: [/\b2fa\b|\btwo.factor\b|\bmfa\b/i],
+  gdprCompliant: [/\bgdpr\b/i],
+  offlineMode: [/offline\s+(mode|access|support)/i],
+  customReporting: [/custom\s+(report|dashboard|analytics)/i],
+  dataExport: [/export\s+(data|csv|xlsx?)/i],
+  multiCurrency: [/multi.?currency|\bmulticurrency\b/i],
+  unlimitedUsers: [/unlimited\s+users?/i],
+  roleBasedAccess: [/role.based|rbac|\bpermissions?\b.*\brole/i],
+};
+
+/** Boolean comparison-schema features detectable from official page text. Values are unverified detections ("Yes" only). */
+export function extractComparisonValues(text: string, schemaKeys: string[]): Map<string, string> {
+  const out = new Map<string, string>();
+  const flat = text.replace(/\s+/g, " ").slice(0, 100_000);
+  for (const key of schemaKeys) {
+    const patterns = DETECTORS[key];
+    if (patterns?.some((p) => p.test(flat))) out.set(key, "Yes");
+  }
+  return out;
 }
