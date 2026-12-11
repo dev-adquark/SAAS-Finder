@@ -135,7 +135,7 @@ export default async function AlternativesPage({ params }: Params) {
             panels={alts.map(({ product: a, ref }, i) => {
               const pair = pairFor(c, p.slug, a.slug);
               const ps = pricingState(a);
-              const side = (x: Product, key: string) => fact(x, key)?.value ?? "Not verified";
+              const side = (x: Product, key: string) => fact(x, key)?.value ?? "—";
               return (
                 <article key={a.slug} className="panel alt-item card" style={catStyle(a.categorySlug)}>
                   <div className="pcard-head" style={{ justifyContent: "space-between", flexWrap: "wrap" }}>
@@ -169,8 +169,7 @@ export default async function AlternativesPage({ params }: Params) {
                       <tbody>
                         <tr><th scope="row">Pricing</th><td data-label={p.name}>{pricingSummary(p)}</td><td data-label={a.name}>{pricingSummary(a)} <span className={`status ${ps.tone}`}>{ps.label}</span></td></tr>
                         <tr><th scope="row">Best for</th><td data-label={p.name}>{p.review.bestFor.slice(0, 2).join(", ")}</td><td data-label={a.name}>{a.review.bestFor.slice(0, 2).join(", ")}</td></tr>
-                        <tr><th scope="row">Free plan</th><td data-label={p.name}>{side(p, "freePlan")}</td><td data-label={a.name}>{side(a, "freePlan")}</td></tr>
-                        <tr><th scope="row">Free trial</th><td data-label={p.name}>{side(p, "freeTrial")}</td><td data-label={a.name}>{side(a, "freeTrial")}</td></tr>
+                        {(["freePlan", "freeTrial"] as const).map((k) => [side(p, k), side(a, k)] as const).map(([l, r], j) => (l === "—" && r === "—") ? null : <tr key={j}><th scope="row">{j === 0 ? "Free plan" : "Free trial"}</th><td data-label={p.name}>{l}</td><td data-label={a.name}>{r}</td></tr>)}
                       </tbody>
                     </table>
                   </div>

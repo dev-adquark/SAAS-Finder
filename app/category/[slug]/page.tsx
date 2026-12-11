@@ -142,7 +142,7 @@ export default async function CategoryHub({ params }: Params) {
               </div>
               <h3 className="section-gap">Recently updated</h3>
               <ul className="list" style={{ listStyle: "none", padding: 0 }}>
-                {recent.map((p) => <li key={p.slug} style={{ display: "flex", justifyContent: "space-between", gap: 8 }}><Link href={routes.product(p.slug)}>{p.name}</Link><span className="tiny muted">{formatDate(p.contentUpdatedAt)} · <span style={{ color: pricingState(p).tone === "ok" ? "var(--success)" : "var(--warning)" }}>{pricingState(p).tone === "ok" ? "verified" : "pricing pending"}</span></span></li>)}
+                {recent.map((p) => <li key={p.slug} style={{ display: "flex", justifyContent: "space-between", gap: 8 }}><Link href={routes.product(p.slug)}>{p.name}</Link><span className="tiny muted">{formatDate(p.contentUpdatedAt)}{pricingState(p).tone === "ok" && <> · <span style={{ color: "var(--success)" }}>verified</span></>}</span></li>)}
               </ul>
             </div>
           </div>
